@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>atom hub — script hub</title>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --bg-2: #0e1016;
+    --card: #12141a;
+    --card-hover: #171a22;
+    --border: #1e222c;
+    --border-hi: #2a2f3c;
+    --text: #e6e8ee;
+    --muted: #8b90a0;
+    --dim: #5a5f6e;
+
+    /* ——— ТЕМА: меняешь эти три переменные — меняется весь сайт и SVG ——— */
+    --accent: #00e5a0;
+    --accent-dim: #008a61;
+    --accent-glow: rgba(0,229,160,0.28);
+
+    --warn-bg: #1a1408;
+    --warn-border: #3d2f0a;
+    --warn-text: #e8c87a;
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.02) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ——— навигация ——— */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,11,15,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 4px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    transition: all 0.18s ease;
+    text-transform: lowercase;
+    letter-spacing: 0.02em;
+  }
+
+  .nav-links a:hover {
+    color: var(--text);
+    background: var(--card);
+  }
+
+  .nav-links a.active {
+    color: var(--accent);
+    background: rgba(0,229,160,0.06);
+  }
+
+  .nav-toggle {
+    display: none;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  /* ——— страницы (роутер) ——— */
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.25s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ——— hero с обложкой ——— */
+  .hero-cover { padding: 48px 0 32px; }
+
+  .cover-banner {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bg-2);
+    box-shadow: 0 24px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,229,160,0.06) inset;
+  }
+
+  .cover-svg {
+    display: block;
+    width: 100%;
+    height: 420px;
+    color: var(--accent);
+  }
+
+  .cover-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 32px;
+    background: linear-gradient(180deg, rgba(10,11,15,0.15) 0%, rgba(10,11,15,0.55) 100%);
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    padding: 5px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    backdrop-filter: blur(4px);
+  }
+
+  .cover-overlay h1 {
+    font-size: clamp(40px, 6vw, 72px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin: 0 0 16px;
+    color: var(--text);
+    text-shadow: 0 4px 32px rgba(0,0,0,0.8);
+  }
+
+  .cover-overlay h1 .accent {
+    color: var(--accent);
+    text-shadow: 0 0 32px var(--accent-glow);
+  }
+
+  .cover-overlay p {
+    font-size: 16px;
+    color: var(--text);
+    max-width: 560px;
+    margin: 0 auto 28px;
+    text-shadow: 0 2px 16px rgba(0,0,0,0.9);
+    opacity: 0.92;
+  }
+
+  /* ——— кнопки ——— */
+  .hero-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    padding: 12px 24px;
+    border-radius: 8px;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #05130e;
+    font-weight: 600;
+  }
+
+  .btn-primary:hover {
+    background: #12ffb8;
+    box-shadow: 0 0 24px var(--accent-glow);
+    transform: translateY(-1px);
+  }
+
+  .btn-ghost {
+    background: rgba(10,11,15,0.5);
+    border-color: var(--border-hi);
+    color: var(--text);
+    backdrop-filter: blur(4px);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ——— большое предупреждение ——— */
+  .warning {
+    position: relative;
+    background:
+      linear-gradient(135deg, rgba(232,200,122,0.06) 0%, rgba(232,200,122,0.02) 100%),
+      var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 16px;
+    padding: 40px 44px;
+    margin: 0 auto 72px;
+    max-width: 900px;
+    overflow: hidden;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.45), 0 0 0 1px rgba(232,200,122,0.08) inset;
+  }
+
+  .warning::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, var(--warn-text) 0%, rgba(232,200,122,0.2) 100%);
+  }
+
+  .warning::after {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(232,200,122,0.10) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .warning-inner {
+    position: relative;
+    z-index: 1;
+  }
+
+  .warning-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .warning-icon {
+    width: 44px; height: 44px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: rgba(232,200,122,0.10);
+    border: 1px solid rgba(232,200,122,0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: var(--warn-text);
+  }
+
+  .warning-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--warn-text);
+    font-weight: 600;
+  }
+
+  .warning-title small {
+    display: block;
+    font-family: var(--sans);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: none;
+    color: rgba(232,200,122,0.55);
+    font-weight: 400;
+    margin-top: 4px;
+  }
+
+  .warning p {
+    font-size: 15px;
+    color: #d4c298;
+    line-height: 1.75;
+    margin-bottom: 14px;
+  }
+
+  .warning p:last-child { margin-bottom: 0; }
+
+  .warning strong { color: var(--warn-text); font-weight: 600; }
+
+  .warning .warning-lead {
+    font-size: 17px;
+    color: var(--warn-text);
+    font-weight: 600;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  /* ——— секции ——— */
+  .section { padding: 56px 0; }
+
+  .section-head { margin-bottom: 40px; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .section-head h2 {
+    font-size: clamp(26px, 4vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 10px;
+  }
+
+  .section-head p {
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 560px;
+  }
+
+  /* ——— сетка карточек ——— */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    cursor: pointer;
+  }
+
+  .card:hover {
+    background: var(--card-hover);
+    border-color: var(--border-hi);
+    transform: translateY(-2px);
+  }
+
+  .card:hover .card-arrow { opacity: 1; transform: translateX(0); }
+
+  .card-icon {
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .card p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .card-tag {
+    position: absolute;
+    top: 16px; right: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--dim);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .card-tag.live {
+    color: var(--accent);
+    border-color: rgba(0,229,160,0.25);
+  }
+
+  .card-arrow {
+    position: absolute;
+    bottom: 20px; right: 22px;
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: all 0.2s ease;
+  }
+
+  /* ——— подстраницы ——— */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 8px 0;
+    margin-bottom: 24px;
+    letter-spacing: 0.02em;
+    transition: color 0.18s ease;
+  }
+
+  .back-link:hover { color: var(--accent); }
+
+  .subpage {
+    padding: 48px 0 96px;
+    min-height: 60vh;
+  }
+
+  .page-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .content-block {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+  }
+
+  .content-block h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    letter-spacing: -0.01em;
+  }
+
+  .content-block p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 10px;
+  }
+
+  .content-block p:last-child { margin-bottom: 0; }
+
+  .content-block ul {
+    list-style: none;
+    margin: 0;
+  }
+
+  .content-block ul li {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.7;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+
+  .content-block ul li:last-child { border-bottom: none; }
+
+  .content-block ul li::before {
+    content: '—';
+    color: var(--accent);
+    font-family: var(--mono);
+    flex-shrink: 0;
+  }
+
+  .content-block ul li strong { color: var(--text); font-weight: 600; }
+
+  .content-block code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .kv {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  .kv-key {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .kv-val {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .kv-val.accent { color: var(--accent); }
+
+  .ver {
+    display: flex;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ver:last-child { border-bottom: none; }
+
+  .ver-tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    padding: 3px 10px;
+    border-radius: 6px;
+    height: fit-content;
+    flex-shrink: 0;
+  }
+
+  .ver-date {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .ver-body h4 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .ver-body ul li { padding: 4px 0; border-bottom: none; }
+
+  /* ——— faq ——— */
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 820px;
+  }
+
+  details {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+  }
+
+  details[open] { border-color: var(--border-hi); }
+
+  summary {
+    padding: 18px 22px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    user-select: none;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+
+  summary::after {
+    content: '+';
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--muted);
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  details[open] summary::after {
+    content: '−';
+    color: var(--accent);
+  }
+
+  summary:hover { color: var(--accent); }
+
+  .faq-body {
+    padding: 0 22px 20px;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .faq-body strong { color: var(--text); font-weight: 600; }
+
+  .faq-body code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+
+  /* ——— футер ——— */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 0;
+    margin-top: 40px;
+  }
+
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .footer-left {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  .footer-left strong { color: var(--muted); }
+
+  .footer-links {
+    display: flex;
+    gap: 20px;
+    list-style: none;
+    flex-wrap: wrap;
+  }
+
+  .footer-links a {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.18s;
+  }
+
+  .footer-links a:hover { color: var(--accent); }
+
+  .footer-disclaimer {
+    width: 100%;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.6;
+  }
+
+  .footer-contact {
+    width: 100%;
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .footer-contact a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(0,229,160,0.35);
+    transition: all 0.18s;
+  }
+
+  .footer-contact a:hover {
+    border-bottom-color: var(--accent);
+  }
+
+  /* ——— адаптив ——— */
+  @media (max-width: 720px) {
+    .nav-links {
+      display: none;
+      position: absolute;
+      top: 64px;
+      left: 0; right: 0;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--border);
+      flex-direction: column;
+      padding: 12px;
+      gap: 2px;
+    }
+    .nav-links.open { display: flex; }
+    .nav-links a { padding: 12px 16px; }
+    .nav-toggle { display: block; }
+    .hero-cover { padding: 24px 0 16px; }
+    .cover-svg { height: 320px; }
+    .cover-overlay { padding: 20px; }
+    .cover-overlay p { font-size: 14px; }
+    .warning { padding: 28px 24px; }
+    .warning .warning-lead { font-size: 15px; }
+    .ver { flex-direction: column; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-inner">
+    <a href="#/" class="logo">
+      <span class="logo-dot"></span>
+      <span id="logo-name">atom hub</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#/" class="nav-link">главная</a></li>
+      <li><a href="#/features" class="nav-link">фичи</a></li>
+      <li><a href="#/faq" class="nav-link">faq</a></li>
+    </ul>
+    <button class="nav-toggle" id="navToggle">меню</button>
+  </div>
+</nav>
+
+<main id="app">
+
+  <!-- ═══════════ HOME ═══════════ -->
+  <div class="page" data-page="home">
+
+    <!-- ОБЛОЖКА -->
+    <section class="hero-cover">
+      <div class="wrap">
+        <div class="cover-banner">
+          <svg class="cover-svg" viewBox="0 0 1200 420" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" style="stop-color:var(--accent); stop-opacity:0.28"/>
+                <stop offset="60%" style="stop-color:var(--accent); stop-opacity:0.06"/>
+                <stop offset="100%" style="stop-color:var(--accent); stop-opacity:0"/>
+              </radialGradient>
+              <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:var(--accent); stop-opacity:0.9"/>
+                <stop offset="100%" style="stop-color:var(--accent-dim); stop-opacity:0.25"/>
+              </linearGradient>
+              <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <rect width="1200" height="420" fill="#0a0b0f"/>
+            <circle cx="600" cy="210" r="260" fill="url(#glow)"/>
+
+            <!-- точечная сетка -->
+            <g opacity="0.18" style="fill:var(--accent)">
+              <circle cx="80" cy="60" r="1.2"/><circle cx="180" cy="60" r="1.2"/>
+              <circle cx="280" cy="60" r="1.2"/><circle cx="380" cy="60" r="1.2"/>
+              <circle cx="480" cy="60" r="1.2"/><circle cx="580" cy="60" r="1.2"/>
+              <circle cx="680" cy="60" r="1.2"/><circle cx="780" cy="60" r="1.2"/>
+              <circle cx="880" cy="60" r="1.2"/><circle cx="980" cy="60" r="1.2"/>
+              <circle cx="1080" cy="60" r="1.2"/>
+              <circle cx="80" cy="360" r="1.2"/><circle cx="180" cy="360" r="1.2"/>
+              <circle cx="280" cy="360" r="1.2"/><circle cx="380" cy="360" r="1.2"/>
+              <circle cx="480" cy="360" r="1.2"/><circle cx="580" cy="360" r="1.2"/>
+              <circle cx="680" cy="360" r="1.2"/><circle cx="780" cy="360" r="1.2"/>
+              <circle cx="880" cy="360" r="1.2"/><circle cx="980" cy="360" r="1.2"/>
+              <circle cx="1080" cy="360" r="1.2"/>
+            </g>
+
+            <!-- атом -->
+            <g transform="translate(600 210)" filter="url(#softGlow)">
+              <ellipse cx="0" cy="0" rx="190" ry="68" fill="none" stroke="url(#lineGrad)" stroke-width="1.6" transform="rotate(0)"/>
+              <ellipse cx="0" cy="0" rx="190" ry="68" fill="none" stroke="url(#lineGrad)" stroke-width="1.6" transform="rotate(60)"/>
+              <ellipse cx="0" cy="0" rx="190" ry="68" fill="none" stroke="url(#lineGrad)" stroke-width="1.6" transform="rotate(120)"/>
+
+              <circle cx="0" cy="0" r="14" style="fill:var(--accent)" opacity="0.95"/>
+              <circle cx="0" cy="0" r="24" style="fill:var(--accent)" opacity="0.12"/>
+
+              <circle cx="190" cy="0" r="5" style="fill:var(--accent)"/>
+              <circle cx="-95" cy="164.5" r="5" style="fill:var(--accent)"/>
+              <circle cx="-95" cy="-164.5" r="5" style="fill:var(--accent)"/>
+            </g>
+
+            <text x="90" y="220" font-family="monospace" font-size="13" fill="#5a5f6e" letter-spacing="3">SCRIPT</text>
+            <text x="1010" y="220" font-family="monospace" font-size="13" fill="#5a5f6e" letter-spacing="3">HUB</text>
+          </svg>
+
+          <div class="cover-overlay">
+            <span class="hero-tag">script hub · info</span>
+            <h1>atom <span class="accent">hub</span></h1>
+            <p id="hero-tagline">Вся информация о скрипте: что он делает, какие функции есть, что внутри хаба.</p>
+            <div class="hero-actions">
+              <a href="#/features" class="btn btn-primary">смотреть фичи →</a>
+              <a href="#/faq" class="btn btn-ghost">faq</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- БОЛЬШОЕ ПРЕДУПРЕЖДЕНИЕ -->
+    <div class="wrap">
+      <div class="warning">
+        <div class="warning-inner">
+          <div class="warning-head">
+            <div class="warning-icon">⚠</div>
+            <div class="warning-title">
+              предупреждение
+              <small>информация для платформ и пользователей</small>
+            </div>
+          </div>
+
+          <p class="warning-lead">
+            Atom Hub — это платформа, которая занимается разработкой и распространением скриптов.
+          </p>
+
+          <p>
+            Мы <strong>не предоставляем инструкций по обходу античит-систем</strong>,
+            не помогаем эксплуатировать игры, не нарушаем правила платформ
+            и не распространяем вредоносный код.
+          </p>
+
+          <p>
+            Всё, что есть на сайте — <strong>описание, список функций, документация
+            и история версий</strong>. Это техническая информация о проекте,
+            а не руководство к действию.
+          </p>
+
+          <p>
+            Пользователи используют скрипты <strong>на свой страх и риск</strong>
+            и самостоятельно несут ответственность за соблюдение правил игровых платформ.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ FEATURES LIST ═══════════ -->
+  <div class="page" data-page="features">
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-label">— возможности</div>
+          <h2>Что в хабе</h2>
+          <p>Каждая карточка — отдельная страница. Кликай и смотри подробности.</p>
+        </div>
+
+        <div class="grid">
+
+          <a href="#/feature/overview" class="card">
+            <span class="card-tag live">core</span>
+            <div class="card-icon">01</div>
+            <h3>Обзор скрипта</h3>
+            <p>Краткое описание: что это, для чего, какой стек и что умеет.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+          <a href="#/feature/functions" class="card">
+            <span class="card-tag live">core</span>
+            <div class="card-icon">02</div>
+            <h3>Список функций</h3>
+            <p>Полный перечень возможностей с кратким объяснением каждой.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+          <a href="#/feature/docs" class="card">
+            <span class="card-tag">docs</span>
+            <div class="card-icon">03</div>
+            <h3>Документация</h3>
+            <p>Как устроен скрипт, какие модули внутри, как они взаимодействуют.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+          <a href="#/feature/changelog" class="card">
+            <span class="card-tag">docs</span>
+            <div class="card-icon">04</div>
+            <h3>Changelog</h3>
+            <p>История версий: что добавлено, что изменено, что исправлено.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+          <a href="#/faq" class="card">
+            <span class="card-tag">faq</span>
+            <div class="card-icon">05</div>
+            <h3>Частые вопросы</h3>
+            <p>Ответы на то, что спрашивают чаще всего — без воды.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+          <a href="#/feature/status" class="card">
+            <span class="card-tag">status</span>
+            <div class="card-icon">06</div>
+            <h3>Статус хаба</h3>
+            <p>Актуальное состояние: версии, даты обновлений, что в работе.</p>
+            <span class="card-arrow">→</span>
+          </a>
+
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ FAQ ═══════════ -->
+  <div class="page" data-page="faq">
+    <section class="section">
+      <div class="wrap">
+        <a href="#/" class="back-link">← на главную</a>
+        <div class="section-head">
+          <div class="section-label">— вопросы</div>
+          <h2>FAQ</h2>
+          <p>Коротко и по существу.</p>
+        </div>
+
+        <div class="faq-list">
+
+          <details open>
+            <summary>Что такое этот хаб?</summary>
+            <div class="faq-body">
+              Это информационная страница, где собрано всё о скрипте: описание, функции,
+              документация и ответы на частые вопросы. Хаб не является игровым читом —
+              это витрина и справка.
+            </div>
+          </details>
+
+          <details>
+            <summary>Вы помогаете играть с читами?</summary>
+            <div class="faq-body">
+              Нет. Мы делаем <strong>скрипты</strong> и описываем их. Мы не даём инструкций
+              по обходу античита, не помогаем применять скрипты в чужих играх и не
+              поддерживаем нарушение правил. Всё, что есть в хабе — техническая информация.
+            </div>
+          </details>
+
+          <details>
+            <summary>Как получить доступ к скрипту?</summary>
+            <div class="faq-body">
+              Доступ зависит от проекта. Обычно — через лоадер, который выдаётся отдельно.
+              Этот хаб только описывает скрипт и его возможности.
+            </div>
+          </details>
+
+          <details>
+            <summary>Скрипт бесплатный?</summary>
+            <div class="faq-body">
+              Условия зависят от проекта. Если есть платные тарифы — они описаны
+              в разделе «Функции» или в отдельном посте. Здесь — только общая информация.
+            </div>
+          </details>
+
+          <details>
+            <summary>Куда писать, если что-то не работает?</summary>
+            <div class="faq-body">
+              На почту <strong>mriginalbaconroblox@gmail.com</strong>. Опишите проблему,
+              версию и что именно сломалось — так быстрее.
+            </div>
+          </details>
+
+          <details>
+            <summary>Скрипт обновляется?</summary>
+            <div class="faq-body">
+              Да, если проект активен. Актуальные версии и изменения — в разделе
+              <code>changelog</code>.
+            </div>
+          </details>
+
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ ОБЗОР ═══════════ -->
+  <div class="page" data-page="feature-overview">
+    <section class="subpage">
+      <div class="wrap">
+        <a href="#/features" class="back-link">← назад к фичам</a>
+        <div class="section-head">
+          <div class="section-label">— фича 01</div>
+          <h2>Обзор скрипта</h2>
+          <p>Что это такое, для чего сделан и на чём держится.</p>
+        </div>
+
+        <div class="page-content">
+          <div class="content-block">
+            <h3>Что это</h3>
+            <p>
+              <strong>Atom Hub</strong> — это хаб скриптов для платформы Roblox.
+              Здесь собрана вся информация о проекте: что он из себя представляет,
+              какие модули в него входят, как они устроены и как обновляются.
+            </p>
+            <p>
+              Хаб служит точкой входа: описание, документация, история версий
+              и ответы на частые вопросы — всё в одном месте, без лишнего.
+            </p>
+
+            <div class="kv-grid">
+              <div class="kv">
+                <div class="kv-key">версия скрипта</div>
+                <div class="kv-val accent">v1.0.0</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">статус</div>
+                <div class="kv-val">активен</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">платформа</div>
+                <div class="kv-val">roblox</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">обновление</div>
+                <div class="kv-val">регулярно</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-block">
+            <h3>Назначение</h3>
+            <ul>
+              <li><strong>Что делает</strong> — разрабатывает и распространяет скрипты через единый загрузчик.</li>
+              <li><strong>Под что заточен</strong> — платформа Roblox, Lua-окружение.</li>
+              <li><strong>Что не делает</strong> — не обходит античит, не помогает нарушать правила платформ.</li>
+              <li><strong>Кому подходит</strong> — пользователям, которые хотят работать со скриптами на свой страх и риск.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ ФУНКЦИИ ═══════════ -->
+  <div class="page" data-page="feature-functions">
+    <section class="subpage">
+      <div class="wrap">
+        <a href="#/features" class="back-link">← назад к фичам</a>
+        <div class="section-head">
+          <div class="section-label">— фича 02</div>
+          <h2>Список функций</h2>
+          <p>Полный перечень возможностей с кратким объяснением.</p>
+        </div>
+
+        <div class="page-content">
+          <div class="content-block">
+            <h3>Ядро</h3>
+            <ul>
+              <li><strong>Загрузчик</strong> — единая точка входа: авторизация, инициализация и запуск.</li>
+              <li><strong>Автообновление</strong> — проверка и подтягивание актуальной версии.</li>
+              <li><strong>Конфигурация</strong> — настройки проекта, сохраняемые между сессиями.</li>
+              <li><strong>Совместимость</strong> — поддержка актуальных версий среды выполнения.</li>
+            </ul>
+          </div>
+
+          <div class="content-block">
+            <h3>Модули</h3>
+            <ul>
+              <li><strong>UI</strong> — интерфейс: панель, настройки, отображение состояния.</li>
+              <li><strong>Библиотека</strong> — встроенный набор модулей и функций.</li>
+              <li><strong>Логирование</strong> — журнал событий и ошибок для отладки.</li>
+              <li><strong>Утилиты</strong> — вспомогательные функции, общие для всех модулей.</li>
+            </ul>
+          </div>
+
+          <div class="content-block">
+            <h3>Безопасность</h3>
+            <ul>
+              <li><strong>Проверка целостности</strong> — контроль версии и подлинности модулей.</li>
+              <li><strong>Изолированный запуск</strong> — модули работают независимо друг от друга.</li>
+              <li><strong>Обработка ошибок</strong> — корректное завершение при сбое без падения хаба.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ ДОКУМЕНТАЦИЯ ═══════════ -->
+  <div class="page" data-page="feature-docs">
+    <section class="subpage">
+      <div class="wrap">
+        <a href="#/features" class="back-link">← назад к фичам</a>
+        <div class="section-head">
+          <div class="section-label">— фича 03</div>
+          <h2>Документация</h2>
+          <p>Как устроен скрипт, какие модули внутри, как они взаимодействуют.</p>
+        </div>
+
+        <div class="page-content">
+          <div class="content-block">
+            <h3>Архитектура</h3>
+            <p>
+              Проект состоит из загрузчика и набора независимых модулей.
+              Загрузчик отвечает за инициализацию, проверку версии и запуск;
+              модули подключаются по мере необходимости и не блокируют друг друга.
+            </p>
+          </div>
+
+          <div class="content-block">
+            <h3>Модули</h3>
+            <ul>
+              <li><strong>core</strong> — ядро, инициализация, жизненный цикл.</li>
+              <li><strong>ui</strong> — интерфейс, отрисовка, события.</li>
+              <li><strong>net</strong> — сеть, каналы, обмен данными.</li>
+              <li><strong>utils</strong> — хелперы и общие функции.</li>
+            </ul>
+          </div>
+
+          <div class="content-block">
+            <h3>Интерфейс</h3>
+            <p>
+              Если скрипт предоставляет API — опиши функции, их сигнатуры и примеры
+              вызова. Пример: <code>hub.init({ key: '...' })</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ CHANGELOG ═══════════ -->
+  <div class="page" data-page="feature-changelog">
+    <section class="subpage">
+      <div class="wrap">
+        <a href="#/features" class="back-link">← назад к фичам</a>
+        <div class="section-head">
+          <div class="section-label">— фича 04</div>
+          <h2>Changelog</h2>
+          <p>История версий: что добавлено, что изменено, что исправлено.</p>
+        </div>
+
+        <div class="page-content">
+          <div class="content-block">
+            <div class="ver">
+              <span class="ver-tag">v1.0.0</span>
+              <div class="ver-body">
+                <div class="ver-date">01.01.2027</div>
+                <h4>Первый релиз</h4>
+                <ul>
+                  <li>— базовый загрузчик и инициализация</li>
+                  <li>— первые модули: UI, библиотека, утилиты</li>
+                  <li>— каркас хаба и обложка</li>
+                  <li>— предупреждение и футер с контактом</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════════ СТАТУС ═══════════ -->
+  <div class="page" data-page="feature-status">
+    <section class="subpage">
+      <div class="wrap">
+        <a href="#/features" class="back-link">← назад к фичам</a>
+        <div class="section-head">
+          <div class="section-label">— фича 06</div>
+          <h2>Статус хаба</h2>
+          <p>Актуальное состояние: версии сайта и скрипта, даты последних обновлений.</p>
+        </div>
+
+        <div class="page-content">
+          <div class="content-block">
+            <h3>Сайт</h3>
+            <div class="kv-grid">
+              <div class="kv">
+                <div class="kv-key">состояние</div>
+                <div class="kv-val accent">активен</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">версия сайта</div>
+                <div class="kv-val">v1.0.0</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">обновлён</div>
+                <div class="kv-val">01.01.2027</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-block">
+            <h3>Скрипт</h3>
+            <div class="kv-grid">
+              <div class="kv">
+                <div class="kv-key">состояние</div>
+                <div class="kv-val accent">активен</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">версия скрипта</div>
+                <div class="kv-val">v1.0.0</div>
+              </div>
+              <div class="kv">
+                <div class="kv-key">обновлён</div>
+                <div class="kv-val">01.01.2027</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-block">
+            <h3>В работе</h3>
+            <ul>
+              <li><strong>Документация</strong> — наполнение и уточнение API.</li>
+              <li><strong>Модули</strong> — стабилизация и расширение набора.</li>
+            </ul>
+          </div>
+
+          <div class="content-block">
+            <h3>Планы</h3>
+            <ul>
+              <li><strong>Свой домен</strong> — привязать к проекту.</li>
+              <li><strong>Лоадер-ключи</strong> — система доступа к загрузчику.</li>
+              <li><strong>Расширение хаба</strong> — новые разделы и страницы.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div class="footer-left">
+      © <span id="year"></span> <strong id="footer-name">atom hub</strong> · script hub
+    </div>
+    <ul class="footer-links">
+      <li><a href="#/">главная</a></li>
+      <li><a href="#/features">фичи</a></li>
+      <li><a href="#/faq">faq</a></li>
+    </ul>
+    <div class="footer-contact">
+      контакт: <a href="mailto:mriginalbaconroblox@gmail.com">mriginalbaconroblox@gmail.com</a>
+    </div>
+    <div class="footer-disclaimer">
+      Информация на сайте носит ознакомительный характер. Мы создаём скрипты
+      и описываем их — мы не помогаем использовать их для нарушения правил игр
+      и не даём инструкций по обходу защиты. Использование любых материалов — на ваш риск.
+    </div>
+  </div>
+</footer>
+
+<script>
+  /* ——— CONFIG ——— */
+  const CONFIG = {
+    name: 'atom hub',
+    tagline: 'Вся информация о скрипте: что он делает, какие функции есть, что внутри хаба.',
+  };
+
+  document.getElementById('logo-name').textContent = CONFIG.name;
+  document.getElementById('footer-name').textContent = CONFIG.name;
+  document.getElementById('hero-tagline').textContent = CONFIG.tagline;
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  /* ——— РОУТЕР ——— */
+  const pages = document.querySelectorAll('.page');
+  const navLinks = document.querySelectorAll('.nav-link');
+  const navLinksWrap = document.getElementById('navLinks');
+
+  const ROUTES = {
+    '#/':                    'home',
+    '#/features':            'features',
+    '#/faq':                 'faq',
+    '#/feature/overview':    'feature-overview',
+    '#/feature/functions':   'feature-functions',
+    '#/feature/docs':        'feature-docs',
+    '#/feature/changelog':   'feature-changelog',
+    '#/feature/status':      'feature-status',
+  };
+
+  const NAV_MAP = {
+    'home':              '#/',
+    'features':          '#/features',
+    'faq':               '#/faq',
+    'feature-overview':  '#/features',
+    'feature-functions': '#/features',
+    'feature-docs':      '#/features',
+    'feature-changelog': '#/features',
+    'feature-status':    '#/features',
+  };
+
+  function route() {
+    const hash = location.hash || '#/';
+    const pageId = ROUTES[hash] || 'home';
+
+    pages.forEach((p) => {
+      p.classList.toggle('active', p.dataset.page === pageId);
+    });
+
+    const activeNav = NAV_MAP[pageId] || '#/';
+    navLinks.forEach((l) => {
+      l.classList.toggle('active', l.getAttribute('href') === activeNav);
+    });
+
+    navLinksWrap.classList.remove('open');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('DOMContentLoaded', route);
+  route();
+
+  /* ——— мобильное меню ——— */
+  const navToggle = document.getElementById('navToggle');
+  navToggle.addEventListener('click', () => {
+    navLinksWrap.classList.toggle('open');
+  });
+</script>
+
+</body>
+</html>
